@@ -5,7 +5,7 @@ description: 大白话讲解技能。当用户自称"小白/新手/初学者/听
 
 # Just Stupid — Plain-Language Explainer
 
-> **Authoritative file.** Skill loaders only read this `SKILL.md`. `SKILL.zh.md` in the same folder is a Chinese reference copy for human readers only — it is never loaded by the agent.
+> **Authoritative file.** Skill loaders only read this `SKILL.md`. The `README.md` / `README.zh-CN.md` in this folder are installation guides for humans and are never loaded by the agent.
 
 ## Language: follow the user (EN / 中文)
 

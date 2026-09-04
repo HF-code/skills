@@ -24,11 +24,13 @@ skills/
 ├── README.zh-CN.md        # 简体中文版
 └── just-stupid/
     ├── SKILL.md           # 英文主文件 —— 加载器唯一读取的文件
-    └── SKILL.zh.md        # 中文对照译文 —— 仅供人看，永远不会被加载
+    ├── README.md          # 英文版安装/使用说明
+    ├── README.zh-CN.md    # 简体中文版安装/使用说明
+    └── LICENSE.txt        # Apache 2.0
 ```
 
 - 每个技能一个目录，目录名 = 技能名（小写连字符）。
-- 技能加载器只读一个文件：`SKILL.md`。官方**没有 EN/CH 双文件自动切换机制**，所以每个技能以英文 `SKILL.md` 为唯一权威，中文对照仅作人工参考。
+- 技能加载器只读一个文件：`SKILL.md`。官方**没有 EN/CH 双文件自动切换机制**，所以每个技能以英文 `SKILL.md` 为唯一权威，中英双语 README 仅供人阅读。
 - frontmatter 的 `description` 相当于触发索引，必须保持**中英双语**，新增/修改技能时别把它改回单语。
 
 ## 安装

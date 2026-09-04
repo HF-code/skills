@@ -24,11 +24,13 @@ skills/
 ├── README.zh-CN.md        # 简体中文版
 └── just-stupid/
     ├── SKILL.md           # English master file — the ONLY file loaders read
-    └── SKILL.zh.md        # 中文对照译文 — for humans only, never loaded
+    ├── README.md          # install & usage guide (English)
+    ├── README.zh-CN.md    # 简体中文版说明
+    └── LICENSE.txt        # Apache 2.0
 ```
 
 - One folder per skill; folder name = skill name (lowercase-hyphenated).
-- Skill loaders read exactly one file: `SKILL.md`. There is **no official EN/CH dual-file switching** mechanism — that's why each skill has a single English `SKILL.md` as the source of truth, plus an optional Chinese copy for human reference.
+- Skill loaders read exactly one file: `SKILL.md`. There is **no official EN/CH dual-file switching** mechanism — that's why each skill has a single English `SKILL.md` as the source of truth, with bilingual READMEs alongside purely for human readers.
 - The frontmatter `description` doubles as the trigger index, so it is kept **bilingual** to cover users of both languages. Keep it that way when adding or editing skills.
 
 ## Install
