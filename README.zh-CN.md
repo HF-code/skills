@@ -15,6 +15,7 @@
 | 目录 | 名称 | 说明 | 触发示例 |
 | --- | --- | --- | --- |
 | [`just-stupid/`](just-stupid/) | 大白话讲解 / Plain-Language Explainer | 把用户当零基础新人讲解：术语零裸奔、多用生活化类比、先结论后细节、讲完必确认。支持单次 / 持续 / 关闭三种形态。 | "小白，听不懂"、"解释一下上一条"、"ELI5"、"explain like I'm five"、`/just-stupid[:mode\|:off]` |
+| [`autonomous-game-builder/`](autonomous-game-builder/) | 自主游戏开发 / Autonomous Game Builder | 把一句"游戏类型 + 大致玩法"自动扩写为完整制作规格，并在同一次任务里完成原创设计、编码、运行、调试与验收。按模块推进并写进度状态，长任务被截断后可续跑而非重来。 | "做个游戏"、"做一个塔防 / Roguelike / FPS"、"只有大概玩法，剩下的你决定"、"不要追问，做好给我体验"、"don't ask, just build it" |
 
 ## 目录结构
 
@@ -22,11 +23,15 @@
 skills/
 ├── README.md              # 英文（默认），顶部可切换 中文
 ├── README.zh-CN.md        # 简体中文版
-└── just-stupid/
-    ├── SKILL.md           # 英文主文件 —— 加载器唯一读取的文件
-    ├── README.md          # 英文版安装/使用说明
-    ├── README.zh-CN.md    # 简体中文版安装/使用说明
-    └── LICENSE.txt        # Apache 2.0
+├── just-stupid/
+│   ├── SKILL.md           # 英文主文件 —— 加载器唯一读取的文件
+│   ├── README.md          # 英文版安装/使用说明
+│   ├── README.zh-CN.md    # 简体中文版安装/使用说明
+│   └── LICENSE.txt        # Apache 2.0
+└── autonomous-game-builder/
+    ├── SKILL.md           # 主文件 —— 加载器唯一读取的文件
+    └── references/        # 按需读取的深度参考：
+                           #   制作规格 / 品类打法 / 断点续跑 / 验证
 ```
 
 - 每个技能一个目录，目录名 = 技能名（小写连字符）。
