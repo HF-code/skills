@@ -5,7 +5,8 @@
                    "autonomous-game-builder",
                    "data-testid-remediation",
                    "just-stupid",
-                   "tapd-qa-submit"
+                   "tapd-qa-submit",
+                   "work-record-register"
                ],
     "ignored":  [
                     "canvas-design",

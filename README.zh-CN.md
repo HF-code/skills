@@ -18,6 +18,7 @@
 | [`autonomous-game-builder/`](autonomous-game-builder/) | 自主游戏开发 / Autonomous Game Builder | 把一句"游戏类型 + 大致玩法"自动扩写为完整制作规格，并在同一次任务里完成原创设计、编码、运行、调试与验收。按模块推进并写进度状态，长任务被截断后可续跑而非重来。 | "做个游戏"、"做一个塔防 / Roguelike / FPS"、"只有大概玩法，剩下的你决定"、"不要追问，做好给我体验"、"don't ask, just build it" |
 | [`tapd-qa-submit/`](tapd-qa-submit/) | 提测文案生成 / QA-Submit Copy Generator | 读取 TAPD 需求及其子需求，按固定 16 行两列表格（需求方/需求名称/提测日期/开发分支 dev/提测分支 test/是否自测通过/接口文档·hosts·数据库·crontab·nginx 全为无/实现功能/开发备注/开发人员按前后端拆分/是否已实现全部需求/需求文档链接）生成提测文案：对话里打印 Markdown 表格，默认写入阿里邮箱草稿箱（收件人/抄送按本地配置预填）；仅 `/tapd-qa-submit:send` 才直接发送（SMTP）。会话里已在做某需求时无需再给链接，自动定位该 TAPD 需求。 | "提测"、"生成提测内容"、"提测邮件"、"提测单"、"qa submit" |
 | [`data-testid-remediation/`](data-testid-remediation/) | data-testid 整改 / Data-Testid Remediation | 为交互控件补充并规范化稳定的 `data-testid`（自动化/测试采集用）：统一 `{模块}-{语义}-{类型}` 命名、公共组件用 `testId` prop 传递、按 Vue 2 / Vue 3 / React / 小程序分别给出写法与坑、提供运行时验收方法；知识按技术栈分文件沉淀，通用规则与重复项统一收到 `common.md`。 | "data-testid"、"data-testId"、"补元素定位属性"、"自动化采集"、"提测元素采集"、"testid 整改" |
+| [`work-record-register/`](work-record-register/) | 工作记录登记 / Work-Record Register | 通过用户的 ego 浏览器在内网「工作记录」系统（http://192.168.80.62:8080/#/）登记需求发版记录：自动从会话上下文/TAPD 解析当前需求名称与链接，推断项目（`imliveweb` → `plug-ins`）与开发分支，版本默认「独立」，默认只向用户确认发版日期（请求中已给今天/明天/具体日期则直接使用），填写「登记需求」弹窗、保存并校验新记录。 | "登记需求"、"工作记录登记"、"帮我登记下这次需求"、"登记发版"、"record release"、`/work-record-register` |
 
 ## 目录结构
 
