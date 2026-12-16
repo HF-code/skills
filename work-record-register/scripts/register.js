@@ -1,15 +1,36 @@
-// Register one record in the internal 工作记录 app via ego-browser.
+// Register ONE record (with one or more project/branch rows) in the internal 工作记录 app via ego-browser.
 // ego-browser nodejs strips env vars, so inject config as a global before this script:
 //   ego-browser nodejs -e "globalThis.__WORK_RECORD_CONFIG = $(cat config.json); $(cat scripts/register.js)"
 // Config fields: name, tapdUrl, releaseDate (YYYY-MM-DD), version ("独立"|"大版"),
-//                projectKeyword, projectTitle, branch, optional remark, dryRun, allowDuplicate.
+//                projects: [{ projectKeyword, projectTitle, branch }, ...],
+//                optional remark, dryRun, allowDuplicate.
+// Legacy single-row fields projectKeyword/projectTitle/branch are accepted as fallback.
 const cfg = globalThis.__WORK_RECORD_CONFIG
 if (!cfg) throw new Error('globalThis.__WORK_RECORD_CONFIG is required')
-for (const k of ['name', 'tapdUrl', 'releaseDate', 'version', 'projectKeyword', 'projectTitle', 'branch']) {
+for (const k of ['name', 'tapdUrl', 'releaseDate', 'version']) {
   if (!cfg[k]) throw new Error('missing config field: ' + k)
+}
+const rawProjects =
+  Array.isArray(cfg.projects) && cfg.projects.length
+    ? cfg.projects
+    : cfg.projectKeyword || cfg.projectTitle || cfg.branch
+      ? [{ projectKeyword: cfg.projectKeyword, projectTitle: cfg.projectTitle, branch: cfg.branch }]
+      : []
+if (!rawProjects.length) throw new Error('projects[] is required')
+const seenPairs = new Set()
+const projects = []
+for (const [i, p] of rawProjects.entries()) {
+  for (const k of ['projectKeyword', 'projectTitle', 'branch']) {
+    if (!p || !p[k]) throw new Error(`missing projects[${i}].${k}`)
+  }
+  const key = p.projectTitle + '\u0000' + p.branch
+  if (seenPairs.has(key)) continue
+  seenPairs.add(key)
+  projects.push(p)
 }
 const WORK_URL = 'http://192.168.80.62:8080/#/'
 const sleep = ms => new Promise(r => setTimeout(r, ms))
+const norm = s => String(s || '').replace(/\s+/g, ' ').trim()
 
 let task = null
 try {
@@ -50,11 +71,14 @@ try {
     task = null
     console.log(JSON.stringify({ ok: false, reason: 'already-registered', tapdUrl: cfg.tapdUrl, receipt }, null, 2))
   } else {
+    // Always start from a fresh modal so row count is predictable (fresh modal has 1 project row).
     const modalOpen = await page.evaluate(() => !!document.querySelector('.ant-modal #name'))
-    if (!modalOpen) {
-      await page.click('button:has-text("登记需求")')
-      await page.waitForSelector('#name', { state: 'visible', timeout: 5000 })
+    if (modalOpen) {
+      await page.click('.ant-modal-close').catch(() => {})
+      await sleep(300)
     }
+    await page.click('button:has-text("登记需求")')
+    await page.waitForSelector('#name', { state: 'visible', timeout: 5000 })
     await sleep(300)
 
     await page.fill('#name', cfg.name)
@@ -64,14 +88,14 @@ try {
     await sleep(200)
     if (cfg.remark) await page.fill('#remark', cfg.remark)
 
-    const clickSelectCenter = async locatorFn => {
-      const rect = await page.evaluate(locatorFn)
+    const clickSelectCenter = async (locatorFn, arg) => {
+      const rect = arg === undefined ? await page.evaluate(locatorFn) : await page.evaluate(locatorFn, arg)
       if (!rect) throw new Error('select rect not found')
       await page.mouse.click(rect.x + rect.width / 2, rect.y + rect.height / 2, { label: '选择下拉项' })
       await sleep(350)
     }
 
-    // Version select (readonly #version inside .ant-select)
+    // Version select (readonly #version inside .ant-select; modal select index 0)
     await clickSelectCenter(() => {
       const el = document.querySelector('#version')
       return el ? el.closest('.ant-select').getBoundingClientRect().toJSON() : null
@@ -81,50 +105,74 @@ try {
     await page.click(verSel)
     await sleep(250)
 
-    // Project select
-    await clickSelectCenter(() => {
-      const el = [...document.querySelectorAll('.ant-modal .ant-select')].find(e => {
-        const t = (e.innerText || '').trim()
-        return t.includes('选择项目') || /（/.test(t) || /\(/.test(t)
-      })
-      return el ? el.getBoundingClientRect().toJSON() : null
-    })
-    await page.keyboard.type(cfg.projectKeyword)
-    await sleep(450)
-    const options = await page.evaluate(() =>
-      [...document.querySelectorAll('.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option')].map(
-        el => el.getAttribute('title') || (el.innerText || '').trim()
-      )
+    // Add the remaining project rows (one requirement = one modal with N project rows)
+    for (let i = 1; i < projects.length; i++) {
+      await page.click('button:has-text("添加项目分支")')
+      await sleep(300)
+    }
+    const rowCount = await page.evaluate(
+      () => document.querySelectorAll('.ant-modal input[placeholder^="开发分支"]').length
     )
-    const chosen =
-      options.find(t => t === cfg.projectTitle) ||
-      options.find(t => t.includes(cfg.projectTitle)) ||
-      options.find(t => t.includes(cfg.projectKeyword))
-    if (!chosen) throw new Error('project option not found: keyword=' + cfg.projectKeyword + ' options=' + JSON.stringify(options))
-    await page.click(
-      `.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option[title="${chosen.replace(/"/g, '\\"')}"]`
-    )
-    await sleep(250)
+    if (rowCount !== projects.length) {
+      throw new Error(`expected ${projects.length} project rows, got ${rowCount}`)
+    }
 
-    await page.fill('.ant-modal input[placeholder^="开发分支"]', cfg.branch)
-    await sleep(200)
+    // Fill every project select (index 0 is version; project rows start at index 1) + its branch
+    for (let i = 0; i < projects.length; i++) {
+      const p = projects[i]
+      await clickSelectCenter((rowIdx) => {
+        const selects = [...document.querySelectorAll('.ant-modal .ant-select')]
+        const el = selects[rowIdx + 1]
+        return el ? el.getBoundingClientRect().toJSON() : null
+      }, i)
+      await page.keyboard.type(p.projectKeyword)
+      await sleep(450)
+      const options = await page.evaluate(() =>
+        [...document.querySelectorAll('.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option')].map(
+          el => el.getAttribute('title') || (el.innerText || '').trim()
+        )
+      )
+      const chosen =
+        options.find(t => t === p.projectTitle) ||
+        options.find(t => t.includes(p.projectTitle)) ||
+        options.find(t => t.includes(p.projectKeyword))
+      if (!chosen) {
+        throw new Error(`project option not found for row ${i}: keyword=${p.projectKeyword} options=${JSON.stringify(options)}`)
+      }
+      await page.click(
+        `.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option[title="${chosen.replace(/"/g, '\\"')}"]`
+      )
+      await sleep(250)
+      await page.fill(`.ant-modal input[placeholder^="开发分支"] >> nth=${i}`, p.branch)
+      await sleep(150)
+    }
 
     const filled = await page.evaluate(() => {
       const modal = document.querySelector('.ant-modal')
+      const selects = [...modal.querySelectorAll('.ant-select')]
+      const branchInputs = [...modal.querySelectorAll('input[placeholder^="开发分支"]')]
       return {
         name: modal.querySelector('#name').value,
         tapdUrl: modal.querySelector('#tapdUrl').value,
         releaseDate: modal.querySelector('#releaseDate').value,
         remark: modal.querySelector('#remark') ? modal.querySelector('#remark').value : '',
-        branch: modal.querySelector('input[placeholder^="开发分支"]')?.value || '',
-        selects: [...modal.querySelectorAll('.ant-select')].map(e => (e.innerText || '').trim())
+        version: selects[0] ? (selects[0].innerText || '').trim() : '',
+        projects: selects.slice(1).map((el, idx) => ({
+          project: (el.innerText || '').trim(),
+          branch: branchInputs[idx] ? branchInputs[idx].value : ''
+        }))
       }
     })
+    const versionOk = norm(filled.version).includes(cfg.version)
+    const projectsOk =
+      filled.projects.length === projects.length &&
+      filled.projects.every((row, i) => norm(row.project).includes(projects[i].projectTitle) && row.branch === projects[i].branch)
     if (
       filled.name !== cfg.name ||
       filled.tapdUrl !== cfg.tapdUrl ||
       filled.releaseDate !== cfg.releaseDate ||
-      filled.branch !== cfg.branch
+      !versionOk ||
+      !projectsOk
     ) {
       throw new Error('filled form mismatch: ' + JSON.stringify(filled))
     }
@@ -142,12 +190,15 @@ try {
         (tapd) => ({
           modalVisible: !!document.querySelector('.ant-modal'),
           toast: [...document.querySelectorAll('.ant-message-notice-content')].map(e => (e.innerText || '').trim()),
-          recordExists: [...document.querySelectorAll('a')].some(a => (a.getAttribute('href') || '').includes(tapd))
+          recordCount: [...document.querySelectorAll('a')].filter(a => (a.getAttribute('href') || '').includes(tapd)).length
         }),
         cfg.tapdUrl
       )
-      if (result.modalVisible || !result.recordExists) {
+      if (result.modalVisible || result.recordCount < 1) {
         throw new Error('save verification failed: ' + JSON.stringify(result))
+      }
+      if (result.recordCount > 1 && !cfg.allowDuplicate) {
+        throw new Error('multiple records found for the same TAPD story: ' + JSON.stringify(result))
       }
       await page.evaluate((tapd) => {
         const a = [...document.querySelectorAll('a')].find(x => (x.getAttribute('href') || '').includes(tapd))

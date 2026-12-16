@@ -17,7 +17,7 @@ If no tab exists, use `taskSpace("work-record-register")`, `const page = task.pa
 
 ## 2. Modal controls (Antd)
 
-Click `登记需求` (`button:has-text("登记需求")` or snapshot button `登记需求`) → modal `.ant-modal` with:
+Click `登记需求` (`button:has-text("登记需求")` or snapshot button `登记需求`) → modal `.ant-modal` with one record form. **All projects/branches for one requirement go into this single modal** — use `添加项目分支` to add rows, then save once.
 
 | Field | Control | Action |
 |---|---|---|
@@ -26,19 +26,27 @@ Click `登记需求` (`button:has-text("登记需求")` or snapshot button `登�
 | 发版日期 | `#releaseDate` (placeholder `可留空`) | `page.fill("#releaseDate", "YYYY-MM-DD")` then `page.keyboard.press("Enter")` |
 | 版本 * | readonly `#version` inside `.ant-select` (options: `大版`, `独立`) | click **center of closest `.ant-select` rect** with `page.mouse.click(x, y)` → dropdown `.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option[title="独立"]` |
 | 备注 | `#remark` | optional; leave blank unless user gave a remark |
-| 项目 | `.ant-modal .ant-select` containing `选择项目` | click select rect → `page.keyboard.type("plug-ins")` etc. → click visible option `.ant-select-item-option[title="plug-ins（plug-ins）"]` |
-| 开发分支 | `.ant-modal input[placeholder^="开发分支"]` | `page.fill(..., branch)` |
-| 保存 | `.ant-modal .ant-btn-primary` | click; wait ~1.2s |
+| 项目 (row i) | `.ant-modal .ant-select` index `i + 1` (index 0 is 版本; project rows start at index 1) | click select rect → `page.keyboard.type("plug-ins")` etc. → click visible `.ant-select-item-option[title="plug-ins（plug-ins）"]` |
+| 开发分支 (row i) | `.ant-modal input[placeholder^="开发分支"] >> nth=i` | `page.fill(..., branch)` |
+| 添加项目分支 | `button:has-text("添加项目分支")` | click `projects.length - 1` times (fresh modal has 1 row); waits ~250ms; confirm the number of branch inputs equals `projects.length` |
+| 删除行 | per-row empty icon button (minus) | not needed on a fresh modal; do not save if row count is wrong |
+| 保存 | `.ant-modal .ant-btn-primary` | click once; wait ~1.2s |
+
+Multi-project row layout (verified):
+- Fresh modal: 2 `.ant-select` controls total — index 0 = `版本`, index 1 = first `项目`; 1 `input[placeholder^="开发分支"]`.
+- After clicking `添加项目分支` once: 3 `.ant-select` total (index 2 = second project select), 2 branch inputs; buttons gain one minus icon.
+- Row order of `.ant-modal .ant-select` (slice from index 1) matches the order of `input[placeholder^="开发分支"]` inputs.
+- Example 2-project config selects `plug-ins（plug-ins）` in row 0 and `userlive（直播B端管理后台）` in row 1, fills each row's branch, verifies both selects+branch inputs, then saves one record.
 
 Pitfalls learned:
 - Clicking the hidden `#version`/search input directly fails (`opacity: 0` / pointer interception); compute the `.ant-select` bounding rect in `page.evaluate` and use `page.mouse.click(centerX, centerY)`.
-- After opening the project select, type into the focused `#rc_select_*` search input to filter; read visible options from `.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option`.
+- After opening a project select, type into the focused `#rc_select_*` search input to filter; read visible options from `.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option`.
 - Project list is long/virtualized; search instead of scrolling. `imliveweb` is registered as **`plug-ins（plug-ins）`**.
 - Date field must commit with `Enter`; verify its `.value`.
-- `.ant-modal .ant-select` texts after selection read `独立` and `plug-ins（plug-ins）`.
+- Always verify the number of filled project rows equals the number of projects involved before saving. Never split a multi-project requirement into multiple records.
 
 ## 3. Verify
 
 - Toast `.ant-message-notice-content` contains `登记成功`; `.ant-modal` gone.
-- Count text (`共 N 条`) increased by 1; an `<a href=".../story/detail/<id>">` exists and sits under the release-date group; `scrollIntoView({ block: "center" })`.
-- Report summary and release `task.finish({ keep: [] })`; delete temp config file.
+- Count text (`共 N 条`) increased by 1; exactly **one** `<a href=".../story/detail/<id>">` exists and sits under the release-date group; `scrollIntoView({ block: "center" })`.
+- Report summary (all project+branch pairs) and release `task.finish({ keep: [] })`; delete temp config file.
