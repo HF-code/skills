@@ -1,32 +1,34 @@
 # tapd-qa-submit — 提测文案生成
 
-给一个 TAPD 需求，产出 16 行两列「提测」表格，并可直接进入：
+给一个 TAPD 需求（或续上一轮的需求上下文），产出 16 行两列「提测」表格，并可直接落到阿里邮箱：
 
 1. **对话里的 Markdown 表格**（评审视图）
-2. **阿里邮箱**：默认写**草稿箱**（IMAP APPEND）；只有 `/tapd-qa-submit:send` 才真发出去（SMTP）
+2. **阿里邮箱**：默认写**草稿箱**（IMAP APPEND）；send 模式才真发（SMTP）
 
 > 不推剪贴板、不落 HTML 备份文件（用户 2026-11-11 明确要求）。表格 HTML 只在 `%TEMP%` 临时存在，作为 `mail.py` 的输入，发完即删。
-
+>
 > AI 加载的规则文件是 `SKILL.md`；本 README 只给人看。
 
-## 两种落地方式
+## 触发方式与模式
 
-| 触发方式 | 结果 |
-|---|---|
-| `提测` / `生成提测内容` / `/tapd-qa-submit` | Markdown 表格 + **进草稿箱**（允许带"待补充"） |
-| `/tapd-qa-submit:send` | 同上，但**直接发送**；只要有任何字段不确定（需求方、开发人员、制品链接、需求不唯一…）会先停下来问你，**确认前不发** |
+| 说法（关键词） | 模式 | 结果 |
+|---|---|---|
+| `提测`、`提测这个需求`、`生成提测内容/文案`、`提测单`、`提测邮件`、`写好提测邮件`、`写提测草稿`、`/tapd-qa-submit` | **draft**（默认） | 出 Markdown 表格 + 写进草稿箱，**不发送**（「写好提测邮件」= 只写草稿） |
+| `发送提测邮件`、`发送提测`、`把提测邮件发出去/发给他`、`/tapd-qa-submit:send` | **send** | 校验全过才直接发送；任何字段不确定会先停下来问，确认前不发 |
+| `初始化提测配置`、`配置提测邮箱`、`提测配置`、`/tapd-qa-submit:init` | **init** | 自动检查环境、**生成 mail.json 模板并告诉你在哪填**；不出稿、不发信 |
 
-命令后缀统一用**冒号**（`:send`），与仓库其他 skill（`/just-stupid:mode`）一致。
+命令后缀统一用冒号（`:send` / `:init`），与仓库其他 skill（`/just-stupid:mode`）一致。
 
 ## 目录组成
 
 ```text
 tapd-qa-submit/
-├── SKILL.md                     # AI 规则：触发词/取值口径/渲染/草稿箱
+├── SKILL.md                     # AI 规则：触发词/模式判定/取值口径/渲染/草稿箱/init
 ├── templates/
-│   ├── qa-submit.html           # 16 行表格骨架（只取 <table>；整页/按钮已不默认使用）
-│   └── mail.json.example        # 邮箱凭据配置样例
+│   ├── qa-submit.html           # 16 行表格骨架（只取 <table>）
+│   └── mail.json.example        # 邮箱凭据模板
 └── scripts/
+    ├── init.py                  # 配置自检与引导（标准库；只读，不输出凭据）
     ├── copy-table.ps1           # 历史能力：表格 → 剪贴板（默认不执行）
     └── mail.py                  # 表格 → 阿里邮箱（默认草稿；--send 才发信）
 ```
@@ -36,56 +38,45 @@ tapd-qa-submit/
 | 依赖 | 用途 | 是否必须 |
 |---|---|---|
 | CodeBuddy（或同类支持 skill 的工具） | 触发与执行 | 必须 |
-| TAPD MCP Server | 读需求 / 子需求 | 必须 |
-| Python 3.9+ | 写草稿箱 / 发信 | 发邮件功能 |
+| TAPD MCP Server | 读需求 / 子需求 | 必须（读不到时可降级为按贴的内容填表） |
+| Python 3.9+ | 写草稿箱 / 发信 / init 自检 | 写草稿、发信必须；init 无 Python 时手工检查 |
+| uv（uvx） | 运行 `mcp-server-tapd` | 配 TAPD MCP 时需要 |
 
 脚本只用标准库，**不需要 `pip install` 或 `npm install`**。
 
 ## 同事安装（3 步）
 
-1. 把 `tapd-qa-submit/` 整个目录拷到：
+1. 装 skill（一条命令，只装这一个，不会装仓库里其他技能）：
+
+   ```bash
+   npx skills add HF-code/skills --skill tapd-qa-submit -a codebuddy -g -y
+   ```
+
+2. 配 TAPD MCP（用**自己的** TAPD 账号，与分享者无关）：在 `%USERPROFILE%\.codebuddy\mcp.json` 的 `mcpServers` 里加 `TAPD MCP Server`（`command: uvx`、`args: ["mcp-server-tapd"]`，env 填自己的 `TAPD_ACCESS_TOKEN` = TAPD → 我的设置 → 个人访问令牌）。需先装 uv。
+
+3. 配邮箱凭据：不用自己找路径，重启 IDE 后直接输入：
 
    ```text
-   %USERPROFILE%\.codebuddy\skills\tapd-qa-submit
+   /tapd-qa-submit:init
    ```
 
-   （项目级共用可放 `<项目>/.codebuddy/skills/tapd-qa-submit`，但凭据仍应各自放用户目录）
-
-2. 配 TAPD MCP（用**自己的** TAPD 账号授权，与分享者无关）。
-
-3. 需要用草稿箱才配邮箱凭据：
-
-   ```powershell
-   New-Item -ItemType Directory -Force "$env:USERPROFILE\.tapd-qa-submit" | Out-Null
-   Copy-Item "<skill目录>\templates\mail.json.example" "$env:USERPROFILE\.tapd-qa-submit\mail.json"
-   notepad "$env:USERPROFILE\.tapd-qa-submit\mail.json"
-   ```
-
-   填：`user`（完整邮箱）、`password`（邮箱设置里生成的**客户端安全密码/授权码**，不是登录密码）、
-   `to` / `cc`（固定收件人、抄送，写法 `测试部 <qa@yourdomain.com>`）。
-   `host` 留空会自动尝试 `imap.qiye.aliyun.com`（企业邮箱）与 `imap.aliyun.com`（个人邮箱）。
-
-4. 重启 IDE，说「提测」即可。
+   或说「初始化提测配置」。它会自动生成 `%USERPROFILE%\.tapd-qa-submit\mail.json` 模板，并告诉你文件位置和还差的字段：`user`（完整邮箱）、`password`（阿里邮箱「客户端安全密码/授权码」，不是登录密码）；`to` / `cc` 模板已按默认部门填好。填完重启 IDE / 重开会话即可。
 
 ## 自检
 
 ```powershell
-# 邮件链路（不进邮箱，只打印 MIME；带 --send 则模拟发送模式）
-# 表格 HTML 用临时文件即可，测完删除
-python scripts\mail.py --html <临时表格.html> --subject "提测-【xxx】" --dry-run
-python scripts\mail.py --html <临时表格.html> --subject "提测-【xxx】" --send --dry-run
+python scripts\init.py                      # 环境 + 凭据 + MCP 配置自检，给填写指引
+python scripts\mail.py --html <临时表格.html> --subject "提测-【xxx】" --dry-run   # 只打印 MIME，不进邮箱
 ```
 
 ## 分享给同事
 
-给这两样就够了：**整个 skill 目录**（`SKILL.md` + `templates/` + `scripts/`）+ 上面「同事安装」4 步。
-
-- **不要**打包 `%USERPROFILE%\.tapd-qa-submit\mail.json` —— 那是个人邮箱凭据。
-- 推荐用 git 仓库（与 `d:/person/skills` 同一套结构），同事 `clone` 后建 junction 或直接拷目录。
-- 邮箱凭据、TAPD 授权都是**各人各配一份**，skill 目录本身不含任何密钥。
+- 已发布到 `https://github.com/HF-code/skills`（仓库是多技能合集，安装时务必带 `--skill tapd-qa-submit`）。
+- **不要**打包 `%USERPROFILE%\.tapd-qa-submit\mail.json` —— 那是个人邮箱凭据；TAPD 令牌也各人配自己的。
+- 邮箱凭据、TAPD 授权都在各自用户目录，skill 目录本身不含任何密钥。
 
 ## 安全约定
 
 - 凭据仅在 `%USERPROFILE%\.tapd-qa-submit\mail.json`，不进仓库、不进对话、不回显。
-- 默认只写草稿，**不会自动发出**；发信必须显式 `/tapd-qa-submit:send`。
+- 默认只写草稿，**不会自动发出**；只有 send 模式（关键词/`:send`）且校验通过才发。
 - 不推剪贴板、不落 HTML 备份：表格 HTML 只在临时目录存在，发完即删；剪贴板由用户自行控制。
